@@ -87,9 +87,9 @@
     const payload = JSON.parse(document.getElementById("route-data").textContent);
     const map = L.map("map").setView([39.5, -98.35], 4);
 
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18,
-      attribution: "&copy; OpenStreetMap contributors"
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19,
+      attribution: "Tiles &copy; Esri"
     }).addTo(map);
 
     const geoLayer = L.geoJSON(payload.route.route_geojson, {
