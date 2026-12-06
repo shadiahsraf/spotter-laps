@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Route &amp; Fuel Optimization Map</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    #map { width: 100vw; height: 100vh; }
+    .summary-card {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 10px;
+      padding: 16px 18px;
+      width: 310px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
+    }
+    .summary-card h2 { font-size: 15px; margin-bottom: 6px; color: #1e293b; }
+    .summary-route { font-size: 13px; color: #475569; margin-bottom: 12px; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat { background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid #e2e8f0; }
+    .stat-label { font-size: 11px; text-transform: uppercase; color: #64748b; letter-spacing: 0.03em; }
+    .stat-value { font-size: 15px; font-weight: 700; color: #0f172a; margin-top: 2px; }
+    .stat-value.highlight { color: #15803d; }
+    .stop-pin {
+      background: #f59e0b;
+      color: #111827;
+      font-weight: 700;
+      font-size: 11px;
+      border-radius: 50%;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="summary-card">
+    <h2>Optimal Fuel Route</h2>
+    <div class="summary-route">
+      {{ route_payload.route.start }} &rarr; {{ route_payload.route.finish }}
+    </div>
+    <div class="stat-grid">
+      <div class="stat">
+        <div class="stat-label">Distance</div>
+        <div class="stat-value">{{ route_payload.route.total_miles }} mi</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Fuel Cost</div>
+        <div class="stat-value highlight">${{ route_payload.fuel_summary.fuel_purchased_en_route_usd }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Fuel Stops</div>
+        <div class="stat-value">{{ route_payload.fuel_summary.total_stops }}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Gallons Bought</div>
+        <div class="stat-value">{{ route_payload.fuel_summary.fuel_purchased_gallons }} gal</div>
+      </div>
+    </div>
+  </div>
+
+  {{ route_payload|json_script:"route-data" }}
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script>
+    const payload = JSON.parse(document.getElementById("route-data").textContent);
+    const map = L.map("map").setView([39.5, -98.35], 4);
+
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: "&copy; OpenStreetMap contributors"
+    }).addTo(map);
+
+    const geoLayer = L.geoJSON(payload.route.route_geojson, {
+      style: (feature) => {
+        if (feature.geometry.type === "LineString") {
+          return { color: "#2563eb", weight: 4, opacity: 0.85 };
+        }
+      },
+      pointToLayer: (feature, latlng) => {
+        const props = feature.properties;
+        if (props.kind === "start") {
+          return L.circleMarker(latlng, {
+            radius: 8, fillColor: "#16a34a", color: "#fff", weight: 2, fillOpacity: 1
+          }).bindPopup(`<strong>Start:</strong> ${props.label}`);
+        }
+        if (props.kind === "finish") {
+          return L.circleMarker(latlng, {
+            radius: 8, fillColor: "#dc2626", color: "#fff", weight: 2, fillOpacity: 1
+          }).bindPopup(`<strong>Finish:</strong> ${props.label}`);
+        }
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="stop-pin">${props.stop_number}</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        return L.marker(latlng, { icon }).bindPopup(
+          `<strong>Stop #${props.stop_number}: ${props.truckstop_name}</strong><br/>` +
+          `${props.address}, ${props.city}, ${props.state}<br/>` +
+          `Mile: <strong>${props.mile_marker}</strong><br/>` +
+          `Price: <strong>$${props.retail_price}/gal</strong><br/>` +
+          `Bought: <strong>${props.gallons_purchased} gal</strong> ($${props.cost_usd})`
+        );
+      }
+    }).addTo(map);
+
+    map.fitBounds(geoLayer.getBounds(), { padding: [40, 40] });
+  </script>
+</body>
+</html>
